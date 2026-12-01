@@ -120,6 +120,8 @@ export default defineSchema({
     jamaat: v.optional(v.string()),
     /** TKMI Coordinator name — POC who oversees this member's jamaat. */
     coordinator: v.optional(v.string()),
+    /** Set in the database. Roster designation does not grant this. */
+    is_portal_admin: v.optional(v.boolean()),
     created_at: v.number(),
   })
     .index("by_its_number", ["its_number"])

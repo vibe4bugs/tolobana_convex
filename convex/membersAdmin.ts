@@ -8,7 +8,7 @@ import {
   internalMutation,
   query,
 } from "./_generated/server";
-import { requireIdentity } from "./requireIdentity";
+import { requirePortalAdmin } from "./requirePortalAdmin";
 
 /** Avoid importing `./_generated/api` public refs here (circular types with bridge refs). */
 const listAllForBridge = makeFunctionReference(
@@ -56,16 +56,6 @@ function requireMemberRosterClient(): {
     );
   }
   return { client: new ConvexHttpClient(memberUrl), bridgeSecret };
-}
-
-async function requireAdminIdentity(ctx: {
-  auth: { getUserIdentity: () => Promise<unknown> };
-}) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) {
-    throw new ConvexError("Unauthorized");
-  }
-  return identity;
 }
 
 function bridgeErrorMessage(err: unknown): string {
@@ -170,7 +160,7 @@ export const upsertLocalMembersBulk = internalMutation({
 export const listMembers = query({
   args: {},
   handler: async (ctx) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const rows = await ctx.db.query("members").collect();
     rows.sort((a, b) => a.name.localeCompare(b.name));
     return rows.map((m) => ({
@@ -189,7 +179,7 @@ export const listMembers = query({
 export const syncMembers = action({
   args: {},
   handler: async (ctx): Promise<{ upserted: number }> => {
-    await requireAdminIdentity(ctx);
+    await ctx.runQuery(internal.portalAdmin.assertCurrent, {});
     const { client, bridgeSecret } = requireMemberRosterClient();
 
     let rows: AdminMemberRow[];
@@ -228,7 +218,7 @@ export const createMember = action({
     coordinator: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<AdminMemberRow> => {
-    await requireAdminIdentity(ctx);
+    await ctx.runQuery(internal.portalAdmin.assertCurrent, {});
     const { client, bridgeSecret } = requireMemberRosterClient();
 
     let row: AdminMemberRow;
@@ -272,7 +262,7 @@ export const updateMember = action({
     coordinator: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<AdminMemberRow> => {
-    await requireAdminIdentity(ctx);
+    await ctx.runQuery(internal.portalAdmin.assertCurrent, {});
     const { client, bridgeSecret } = requireMemberRosterClient();
 
     let row: AdminMemberRow;

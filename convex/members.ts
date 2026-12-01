@@ -27,6 +27,7 @@ function memberProfile(member: {
   designation?: string;
   jamaat?: string;
   coordinator?: string;
+  is_portal_admin?: boolean;
 }) {
   return {
     _id: member._id,
@@ -39,6 +40,7 @@ function memberProfile(member: {
     can_access_hub: canAccessHub(member.designation),
     is_poc: isCoordinatorDesignation(member.designation),
     is_secretary: canLogChapterPledges(member.designation),
+    ...(member.is_portal_admin === true ? { is_portal_admin: true as const } : {}),
   };
 }
 

@@ -2,11 +2,11 @@ import { mutationGeneric as mutation, queryGeneric as query } from "convex/serve
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { clip } from "./push";
-import { requireIdentity } from "./requireIdentity";
+import { requirePortalAdmin } from "./requirePortalAdmin";
 
 export const listAnnouncements = query({
   handler: async (ctx) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const rows = await ctx.db.query("announcements").collect();
     const active = rows.filter((r) => !r.archived);
     active.sort((a, b) => b.updated_at - a.updated_at);
@@ -17,7 +17,7 @@ export const listAnnouncements = query({
 export const getAnnouncement = query({
   args: { announcementId: v.id("announcements") },
   handler: async (ctx, { announcementId }) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const doc = await ctx.db.get(announcementId);
     if (!doc || doc.archived) return null;
     return doc;
@@ -27,7 +27,7 @@ export const getAnnouncement = query({
 export const createAnnouncement = mutation({
   args: {},
   handler: async (ctx) => {
-    const identity = await requireIdentity(ctx);
+    const identity = await requirePortalAdmin(ctx);
     const now = Date.now();
     return await ctx.db.insert("announcements", {
       title: "Untitled announcement",
@@ -47,7 +47,7 @@ export const updateAnnouncement = mutation({
     body: v.string(),
   },
   handler: async (ctx, { announcementId, title, body }) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const doc = await ctx.db.get(announcementId);
     if (!doc || doc.archived) throw new Error("Not found");
     await ctx.db.patch(announcementId, {
@@ -64,7 +64,7 @@ export const setAnnouncementLive = mutation({
     is_live: v.boolean(),
   },
   handler: async (ctx, { announcementId, is_live }) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const doc = await ctx.db.get(announcementId);
     if (!doc || doc.archived) throw new Error("Not found");
 
@@ -90,7 +90,7 @@ export const setAnnouncementLive = mutation({
 export const archiveAnnouncement = mutation({
   args: { announcementId: v.id("announcements") },
   handler: async (ctx, { announcementId }) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const doc = await ctx.db.get(announcementId);
     if (!doc) throw new Error("Not found");
     await ctx.db.patch(announcementId, {

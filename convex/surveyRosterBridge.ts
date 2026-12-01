@@ -1,7 +1,7 @@
 import { ConvexHttpClient } from "convex/browser";
 import type { FunctionReference } from "convex/server";
 import { makeFunctionReference } from "convex/server";
-import { ConvexError, v } from "convex/values";
+import { v } from "convex/values";
 import { action } from "./_generated/server";
 import { normalizeEmail } from "./email";
 
@@ -10,6 +10,9 @@ const MAX_EMAILS = 200;
 /** Avoid importing `./_generated/api` here (circular types with this action). */
 const batchLookupByEmailsForBridge = makeFunctionReference(
   "members:batchLookupByEmailsForBridge",
+) as FunctionReference<"query">;
+const assertPortalAdmin = makeFunctionReference(
+  "portalAdmin:assertCurrent",
 ) as FunctionReference<"query">;
 
 /**
@@ -26,10 +29,7 @@ const batchLookupByEmailsForBridge = makeFunctionReference(
 export const fetchMemberRosterByEmails = action({
   args: { emails: v.array(v.string()) },
   handler: async (ctx, { emails }): Promise<Record<string, { its_number: string; name: string }>> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) {
-      throw new ConvexError("Unauthorized");
-    }
+    await ctx.runQuery(assertPortalAdmin, {});
 
     const memberUrl = process.env.MEMBER_ROSTER_CONVEX_URL?.trim().replace(/\/$/, "");
     const bridgeSecret = process.env.MEMBER_ROSTER_BRIDGE_SECRET;

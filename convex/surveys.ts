@@ -2,7 +2,7 @@ import { mutationGeneric as mutation, queryGeneric as query } from "convex/serve
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { clip } from "./push";
-import { requireIdentity } from "./requireIdentity";
+import { requirePortalAdmin } from "./requirePortalAdmin";
 import { normalizeEmail } from "./email";
 import { questionType } from "./schema";
 
@@ -18,7 +18,7 @@ function normalizeSlug(raw: string): string {
 
 export const listSurveys = query({
   handler: async (ctx) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const forms = await ctx.db.query("forms").collect();
     forms.sort((a, b) => b._creationTime - a._creationTime);
     const active = forms.filter((f) => !f.archived);
@@ -40,7 +40,7 @@ export const listSurveys = query({
 export const getSurvey = query({
   args: { formId: v.id("forms") },
   handler: async (ctx, { formId }) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const form = await ctx.db.get(formId);
     if (!form || form.archived) return null;
     const questions = await ctx.db
@@ -71,7 +71,7 @@ export const createSurvey = mutation({
     slug: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const identity = await requireIdentity(ctx);
+    const identity = await requirePortalAdmin(ctx);
     const now = Date.now();
     let slug =
       args.slug?.trim() ? normalizeSlug(args.slug) : normalizeSlug(args.title);
@@ -109,7 +109,7 @@ export const updateSurveyMeta = mutation({
     slug: v.string(),
   },
   handler: async (ctx, { formId, title, description, slug }) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const form = await ctx.db.get(formId);
     if (!form || form.archived) throw new Error("Not found");
     const normalized = normalizeSlug(slug);
@@ -142,7 +142,7 @@ export const setSurveyLive = mutation({
     is_live: v.boolean(),
   },
   handler: async (ctx, { formId, is_live }) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const form = await ctx.db.get(formId);
     if (!form || form.archived) throw new ConvexError("Survey not found.");
 
@@ -179,7 +179,7 @@ export const saveSurveyQuestions = mutation({
     questions: v.array(questionInput),
   },
   handler: async (ctx, { formId, questions }) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const form = await ctx.db.get(formId);
     if (!form || form.archived) throw new Error("Not found");
 
@@ -222,7 +222,7 @@ export const saveSurveyQuestions = mutation({
 export const archiveSurvey = mutation({
   args: { formId: v.id("forms") },
   handler: async (ctx, { formId }) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const form = await ctx.db.get(formId);
     if (!form) throw new Error("Not found");
     await ctx.db.patch(formId, {
@@ -236,7 +236,7 @@ export const archiveSurvey = mutation({
 export const listSubmissionsForSurvey = query({
   args: { formId: v.id("forms") },
   handler: async (ctx, { formId }) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const form = await ctx.db.get(formId);
     if (!form || form.archived) return null;
 
