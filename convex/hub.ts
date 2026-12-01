@@ -11,7 +11,7 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { requireIdentity } from "./requireIdentity";
+import { requirePortalAdmin } from "./requirePortalAdmin";
 import { canLogChapterPledges, canViewHubCollection } from "./hubAccess";
 import {
   allocateReferenceCode,
@@ -100,7 +100,7 @@ export const listCollections = query({
 export const listContributions = query({
   args: {},
   handler: async (ctx) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     return await ctx.db.query("hub_contributions").collect();
   },
 });
@@ -109,7 +109,7 @@ export const listContributions = query({
 export const listContributionsForAdmin = query({
   args: {},
   handler: async (ctx) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const rows = await ctx.db.query("hub_contributions").collect();
     rows.sort((a, b) => b.logged_at - a.logged_at);
 
@@ -143,7 +143,7 @@ export const setContributionPaymentVerified = mutation({
     verified: v.boolean(),
   },
   handler: async (ctx, { contributionId, verified }) => {
-    const identity = await requireIdentity(ctx);
+    const identity = await requirePortalAdmin(ctx);
     const doc = await ctx.db.get(contributionId);
     if (!doc) throw new Error("Not found");
     if (verified) {
@@ -171,7 +171,7 @@ export const setContributionReceiptForwarded = mutation({
     forwarded: v.boolean(),
   },
   handler: async (ctx, { contributionId, forwarded }) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const doc = await ctx.db.get(contributionId);
     if (!doc) throw new Error("Not found");
     await ctx.db.patch(contributionId, {
@@ -184,7 +184,7 @@ export const setContributionReceiptForwarded = mutation({
 export const clearAllContributions = mutation({
   args: {},
   handler: async (ctx) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const rows = await ctx.db.query("hub_contributions").collect();
     for (const row of rows) {
       await ctx.db.delete(row._id);

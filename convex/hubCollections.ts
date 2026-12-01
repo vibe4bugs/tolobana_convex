@@ -1,6 +1,6 @@
 import { mutationGeneric as mutation, queryGeneric as query } from "convex/server";
 import { v } from "convex/values";
-import { requireIdentity } from "./requireIdentity";
+import { requirePortalAdmin } from "./requirePortalAdmin";
 
 const slugRegex = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -24,7 +24,7 @@ function looksLikeHttpUrl(s: string): boolean {
 
 export const listHubCollections = query({
   handler: async (ctx) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const rows = await ctx.db.query("hub_collections").collect();
     const active = rows.filter((r) => !r.archived);
     active.sort((a, b) => b.updated_at - a.updated_at);
@@ -35,7 +35,7 @@ export const listHubCollections = query({
 export const getHubCollection = query({
   args: { hubId: v.id("hub_collections") },
   handler: async (ctx, { hubId }) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const doc = await ctx.db.get(hubId);
     if (!doc || doc.archived) return null;
     return doc;
@@ -45,7 +45,7 @@ export const getHubCollection = query({
 export const createHubCollection = mutation({
   args: {},
   handler: async (ctx) => {
-    const identity = await requireIdentity(ctx);
+    const identity = await requirePortalAdmin(ctx);
     const now = Date.now();
     let slug = normalizeSlug(`collect-${now}`);
     if (!slugRegex.test(slug)) slug = `collect-${now}`;
@@ -88,7 +88,7 @@ export const updateHubCollection = mutation({
     member_portal_audience: memberPortalAudienceValidator,
   },
   handler: async (ctx, args) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const doc = await ctx.db.get(args.hubId);
     if (!doc || doc.archived) throw new Error("Not found");
     const normalized = normalizeSlug(args.slug);
@@ -128,7 +128,7 @@ export const setHubCollectionLive = mutation({
     is_live: v.boolean(),
   },
   handler: async (ctx, { hubId, is_live }) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const doc = await ctx.db.get(hubId);
     if (!doc || doc.archived) throw new Error("Not found");
 
@@ -157,7 +157,7 @@ export const setHubCollectionLive = mutation({
 export const archiveHubCollection = mutation({
   args: { hubId: v.id("hub_collections") },
   handler: async (ctx, { hubId }) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const doc = await ctx.db.get(hubId);
     if (!doc) throw new Error("Not found");
     await ctx.db.patch(hubId, {

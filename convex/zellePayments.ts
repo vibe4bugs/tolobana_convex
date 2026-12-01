@@ -9,7 +9,7 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { requireIdentity } from "./requireIdentity";
+import { requirePortalAdmin } from "./requirePortalAdmin";
 import {
   DEFAULT_VERIFICATION_SLA_BUSINESS_DAYS,
   PENDING_PAYMENT_EXPIRY_DAYS,
@@ -96,7 +96,7 @@ export const listForReconciliation = query({
     ),
   },
   handler: async (ctx, args) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const filter = args.status_filter ?? "pending_verification";
     const rows = await ctx.db.query("hub_contributions").collect();
 
@@ -341,7 +341,7 @@ export const markVerified = mutation({
     staff_notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const identity = await requireIdentity(ctx);
+    const identity = await requirePortalAdmin(ctx);
     const doc = await ctx.db.get(args.contributionId);
     if (!doc) throw new Error("Not found");
     const status = effectivePaymentStatus(doc);
@@ -371,7 +371,7 @@ export const markRejected = mutation({
     staff_notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const identity = await requireIdentity(ctx);
+    const identity = await requirePortalAdmin(ctx);
     const doc = await ctx.db.get(args.contributionId);
     if (!doc) throw new Error("Not found");
     const reason = args.rejection_reason.trim();
@@ -399,7 +399,7 @@ export const updateAmountExpected = mutation({
     staff_notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const doc = await ctx.db.get(args.contributionId);
     if (!doc) throw new Error("Not found");
     if (!Number.isFinite(args.amount) || args.amount <= 0) {
@@ -427,7 +427,7 @@ export const updateStaffNotes = mutation({
     staff_notes: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     const doc = await ctx.db.get(args.contributionId);
     if (!doc) throw new Error("Not found");
     await ctx.db.patch(args.contributionId, {
@@ -446,7 +446,7 @@ export const addConfirmationLine = mutation({
     screenshot_id: v.optional(v.id("_storage")),
   },
   handler: async (ctx, args) => {
-    await requireIdentity(ctx);
+    await requirePortalAdmin(ctx);
     await ctx.runMutation(internal.zellePayments.applySubmitConfirmation, {
       contributionId: args.contributionId,
       confirmation_number: args.confirmation_number,
