@@ -6,8 +6,11 @@ import { internal } from "./_generated/api";
 import {
   action,
   internalMutation,
+  mutation,
   query,
 } from "./_generated/server";
+import { normalizeEmail } from "./email";
+import { normalizeDesignation } from "./hubAccess";
 import { requirePortalAdmin } from "./requirePortalAdmin";
 
 /** Avoid importing `./_generated/api` public refs here (circular types with bridge refs). */
@@ -292,5 +295,87 @@ export const updateMember = action({
     });
 
     return row;
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Member portal admins. The roster lives on the member deployment, so these
+// write `members` directly instead of going through the bridge above.
+// ---------------------------------------------------------------------------
+
+const rosterFields = {
+  its_number: v.string(),
+  name: v.string(),
+  email: v.optional(v.string()),
+  designation: v.optional(v.string()),
+  jamaat: v.optional(v.string()),
+  coordinator: v.optional(v.string()),
+};
+
+function digitsOnly(raw: string): string {
+  return String(raw ?? "").replace(/\D/g, "");
+}
+
+function trimmedOrUndefined(raw: string | undefined): string | undefined {
+  const t = String(raw ?? "").trim();
+  return t || undefined;
+}
+
+function rosterPatch(args: {
+  name: string;
+  email?: string;
+  designation?: string;
+  jamaat?: string;
+  coordinator?: string;
+}) {
+  const name = args.name.trim();
+  if (!name) throw new ConvexError("Name is required.");
+  return {
+    name,
+    email: args.email?.trim() ? normalizeEmail(args.email) : undefined,
+    designation: normalizeDesignation(args.designation),
+    jamaat: trimmedOrUndefined(args.jamaat),
+    coordinator: trimmedOrUndefined(args.coordinator),
+  };
+}
+
+/** Add a roster row. The ITS number cannot be changed afterwards. */
+export const addRosterMember = mutation({
+  args: rosterFields,
+  handler: async (ctx, args) => {
+    await requirePortalAdmin(ctx);
+    const its_number = digitsOnly(args.its_number);
+    if (!its_number) throw new ConvexError("ITS number is required.");
+    const fields = rosterPatch(args);
+
+    const existing = await ctx.db
+      .query("members")
+      .withIndex("by_its_number", (q) => q.eq("its_number", its_number))
+      .unique();
+    if (existing) {
+      throw new ConvexError(`A member with ITS ${its_number} already exists.`);
+    }
+
+    await ctx.db.insert("members", { its_number, ...fields, created_at: Date.now() });
+    return { its_number, name: fields.name };
+  },
+});
+
+/** Edit a roster row by ITS. */
+export const saveRosterMember = mutation({
+  args: rosterFields,
+  handler: async (ctx, args) => {
+    await requirePortalAdmin(ctx);
+    const its_number = digitsOnly(args.its_number);
+    const member = its_number
+      ? await ctx.db
+          .query("members")
+          .withIndex("by_its_number", (q) => q.eq("its_number", its_number))
+          .unique()
+      : null;
+    if (!member) throw new ConvexError("Member not found.");
+
+    await ctx.db.patch(member._id, rosterPatch(args));
+    return null;
   },
 });
